@@ -54,14 +54,16 @@ export function getAuthErrorMessage(
 
 /**
  * Starts the Google OAuth flow. Better Auth redirects the browser to Google
- * and back to `/auth/callback`, which routes the user by role.
+ * and back to the frontend's `/auth/callback` route (on the full current
+ * origin, never a relative path), which then routes the user by role.
  */
 export async function startGoogleSignIn(): Promise<{ error: string | null }> {
   try {
+    const frontendOrigin = window.location.origin;
     const result = await authClient.signIn.social({
       provider: "google",
-      callbackURL: `${window.location.origin}/auth/callback`,
-      errorCallbackURL: `${window.location.origin}/login`,
+      callbackURL: `${frontendOrigin}/auth/callback`,
+      errorCallbackURL: `${frontendOrigin}/login`,
     });
     if (result?.error) {
       return {
