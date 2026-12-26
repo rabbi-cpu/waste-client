@@ -140,12 +140,20 @@ export function clearTokenCache(): void {
 }
 
 function buildUrl(path: string, query?: Record<string, QueryValue>): string {
-  const rawUrl = /^https?:\/\//i.test(path)
-    ? path
-    : `${API_BASE_URL}${path.startsWith("/") ? path : `/${path}`}`;
+  const normalizedPath = path.startsWith("/") ? path : `/${path}`;
+  const isAbsolute = /^https?:\/\//i.test(path);
+  const rawUrl = isAbsolute ? path : `${API_BASE_URL}${normalizedPath}`;
+  const isRelative = !/^[a-z][a-z\d+\-.]*:\/\//i.test(rawUrl);
+
   let url: URL;
   try {
-    url = new URL(rawUrl);
+    // Relative URLs (the default same-origin proxy mode) must be parsed
+    // against the current origin.
+    const base =
+      isRelative && typeof window !== "undefined"
+        ? window.location.origin
+        : "http://localhost";
+    url = new URL(rawUrl, base);
   } catch {
     throw new ApiError(`Invalid API URL: ${path}`, { status: 0 });
   }
@@ -156,7 +164,7 @@ function buildUrl(path: string, query?: Record<string, QueryValue>): string {
       }
     }
   }
-  return url.toString();
+  return isRelative ? `${url.pathname}${url.search}` : url.toString();
 }
 
 function isBodyInit(body: unknown): body is BodyInit {

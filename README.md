@@ -175,7 +175,7 @@ client/
 │   │   └── validations.ts          # Shared Zod schemas
 │   └── types/
 │       └── index.ts                # Shared domain & API response types
-├── next.config.ts                  # cacheComponents, partialPrefetching, reactCompiler, Turbopack
+├── next.config.ts                  # cacheComponents, partialPrefetching, reactCompiler, Turbopack, /api proxy rewrite
 ├── components.json                 # shadcn/ui configuration
 ├── eslint.config.mjs
 └── tsconfig.json
@@ -188,8 +188,9 @@ client/
 Create a `.env.local` file in the project root:
 
 ```bash
-# Base URL of the Express backend API (required)
-NEXT_PUBLIC_API_URL=http://localhost:5000
+# Optional override for the backend API base URL.
+# Leave unset (recommended) to use same-origin requests proxied by Next.js.
+# NEXT_PUBLIC_API_URL=
 
 # Public site URL used for metadata / Open Graph (optional, defaults to http://localhost:3000)
 NEXT_PUBLIC_SITE_URL=http://localhost:3000
@@ -197,7 +198,11 @@ NEXT_PUBLIC_SITE_URL=http://localhost:3000
 
 > **Note:** Only `NEXT_PUBLIC_*` variables belong in the frontend. Stripe secret keys, MongoDB credentials, Cloudinary secrets, Gemini keys and Better Auth secrets live exclusively in the backend `server/.env`.
 
-For deployment, set `NEXT_PUBLIC_API_URL` to your deployed backend URL (for example `https://waste-server.vercel.app`).
+### Same-origin API proxy
+
+`next.config.ts` proxies all `/api/:path*` requests to `https://waste-server.vercel.app/api/:path*`. With `NEXT_PUBLIC_API_URL` empty, Better Auth and the API client call the same origin as the frontend, so session cookies (and the OAuth `state` cookie) are first-party. This prevents Better Auth's `state_mismatch` error during Google sign-in and works without backend CORS configuration.
+
+To point the frontend at a local backend instead, set `NEXT_PUBLIC_API_URL=http://localhost:5000` and update the rewrite destination in `next.config.ts` accordingly (the local backend must allow the frontend origin as a trusted origin).
 
 ---
 
@@ -205,7 +210,7 @@ For deployment, set `NEXT_PUBLIC_API_URL` to your deployed backend URL (for exam
 
 ### Prerequisites
 - **Node.js 20+** and **npm**
-- Running **EcoCollect backend** (Express + MongoDB) with valid environment variables — by default at `http://localhost:5000`.
+- **EcoCollect backend** (Express + MongoDB) with valid environment variables — either reachable through the `/api` rewrite target (`https://waste-server.vercel.app`) or a local backend at `http://localhost:5000`.
 
 ### 1. Install dependencies
 
@@ -218,7 +223,8 @@ npm install
 
 ```bash
 # create .env.local in the project root
-NEXT_PUBLIC_API_URL=http://localhost:5000
+# Leave NEXT_PUBLIC_API_URL empty to use the same-origin /api proxy
+NEXT_PUBLIC_API_URL=
 NEXT_PUBLIC_SITE_URL=http://localhost:3000
 ```
 
@@ -276,7 +282,7 @@ npm run dev
 
 ## 🔌 Backend API Integration
 
-All requests go through `src/lib/api.ts`, which normalizes the base URL (`NEXT_PUBLIC_API_URL`), attaches the Better Auth JWT, handles JSON/FormData bodies and surfaces backend error messages as `ApiError`.
+All requests go through `src/lib/api.ts`, which resolves the base URL (`NEXT_PUBLIC_API_URL`, defaulting to the same-origin `/api` proxy), attaches the Better Auth JWT, handles JSON/FormData bodies and surfaces backend error messages as `ApiError`.
 
 | Area | Key Endpoints |
 | --- | --- |

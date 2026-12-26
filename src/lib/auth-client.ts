@@ -4,12 +4,20 @@ import {
   jwtClient,
 } from "better-auth/client/plugins";
 
-export const API_URL = (
-  process.env.NEXT_PUBLIC_API_URL?.trim() || "http://localhost:5000"
-).replace(/\/+$/, "");
+/**
+ * Empty by default so every request goes to the current origin and is proxied
+ * to the Express backend by the `/api/:path*` rewrite in `next.config.ts`.
+ * Keeping the browser on one origin prevents Better Auth `state_mismatch`
+ * errors caused by cross-site OAuth state cookies.
+ */
+export const API_URL = (process.env.NEXT_PUBLIC_API_URL?.trim() || "").replace(
+  /\/+$/,
+  "",
+);
 
 /**
- * Better Auth client pointed at the Express backend.
+ * Better Auth client pointed at the same-origin `/api` proxy (or an explicit
+ * `NEXT_PUBLIC_API_URL` when set).
  *
  * - The `jwtClient` plugin exposes the JWT endpoints (`/api/auth/token`, `/api/auth/jwks`),
  *   which `src/lib/api.ts` uses to authorize requests to protected Express routes.
@@ -17,7 +25,7 @@ export const API_URL = (
  *   (Better Auth config) so `phone` is typed on sign-up and session payloads.
  */
 export const authClient = createAuthClient({
-  baseURL: API_URL,
+  baseURL: API_URL || undefined,
   fetchOptions: {
     credentials: "include",
   },
